@@ -8,6 +8,7 @@
 /.githooks/          @ajguerre1
 /AGENTS.md           @ajguerre1
 /CLAUDE.md           @ajguerre1
+/.mcp.json           @ajguerre1
 /.gitleaks.toml      @ajguerre1
 /.gitleaksignore     @ajguerre1
 /.gitattributes      @ajguerre1
