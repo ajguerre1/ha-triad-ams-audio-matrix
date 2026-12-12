@@ -42,4 +42,4 @@ desktop.ini
 
 # Local development tooling. Not part of the integration.
 .claude/
-.the local toolkit.json
+.ai-devkit.json

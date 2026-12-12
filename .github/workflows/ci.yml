@@ -1,0 +1,84 @@
+# v3.0 CI (agentic-sdlc AGENTIC_SDLC.md §4). The ruleset requires gate and secrets-scan, and
+# claude-review from claude-code-review.yml. Pull requests only; weekly.yml runs the checks on main.
+name: CI
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  # Passes only when every check passed. always(): a job that a cancelled run skips would count as a
+  # passed required check.
+  gate:
+    needs: checks
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULT: ${{ needs.checks.result }}
+        run: test "$RESULT" = success
+
+  secrets-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Change all three together. GITLEAKS_SHA256 is the linux_x64 archive's line in the release's
+      # checksums file; GITLEAKS_RULES_SHA256 is the release's config/gitleaks.toml as trimmed below.
+      GITLEAKS_VERSION: 8.24.3
+      GITLEAKS_SHA256: 9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c
+      GITLEAKS_RULES_SHA256: 53caba5fc5f0d91f71b8d3dc4dc190d2f454007fabd0071fd23ac271605735e0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        run: |
+          f="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$f" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$f"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$f" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP" gitleaks
+      - name: Scan the PR's commits
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # gitleaks' default rules without their global path allowlist (lock files, node_modules/,
+          # images, fonts, archives), so a PR can't put a secret where the defaults don't look. Lines
+          # 35-57 are 8.24.3's; the hash proves the result.
+          rules="$RUNNER_TEMP/rules.toml"
+          curl -fsSL --retry 3 --retry-delay 2 --retry-all-errors -o "$rules" \
+            "https://raw.githubusercontent.com/gitleaks/gitleaks/v${GITLEAKS_VERSION}/config/gitleaks.toml"
+          sed -i '35,57d' "$rules"
+          echo "$GITLEAKS_RULES_SHA256  $rules" | sha256sum -c -
+          # main's .gitleaks.toml and .gitleaksignore, never the PR's: a PR can't weaken its own scan.
+          # main's `useDefault = true` line becomes a path to those rules; another useDefault form fails.
+          cfg="$RUNNER_TEMP/gitleaks.toml"; ign="$RUNNER_TEMP/gitleaksignore"
+          if git cat-file -e "$BASE:.gitleaks.toml" 2>/dev/null; then
+            git show "$BASE:.gitleaks.toml" | tr -d '\r' > "$cfg"
+            n=$(awk 'tolower($0) ~ /usedefault/ {c++} END {print c+0}' "$cfg")
+            if [ "$n" = 1 ] && grep -qx 'useDefault = true' "$cfg"; then
+              sed -i "s|^useDefault = true\$|path = \"$rules\"|" "$cfg"
+            elif [ "$n" != 0 ]; then
+              echo "::error::main's .gitleaks.toml: write useDefault only as the line 'useDefault = true'"; exit 1
+            fi
+          else
+            printf '[extend]\npath = "%s"\n' "$rules" > "$cfg"
+          fi
+          git show "$BASE:.gitleaksignore" > "$ign" 2>/dev/null || : > "$ign"
+          # --text shows files git treats as binary; --ignore-gitleaks-allow stops an inline comment
+          # hiding a secret; first-parent diffs include the PR's merge commit, which is what lands.
+          # gitleaks also reads the scanned folder's own .gitleaksignore, so the PR's copy goes. It runs
+          # from an empty folder, so a relative [extend] path in main's config can't reach the PR's files.
+          rm -f .gitleaksignore
+          ws=$PWD; mkdir "$RUNNER_TEMP/empty"; cd "$RUNNER_TEMP/empty"
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact --exit-code 1 --ignore-gitleaks-allow \
+            --config "$cfg" --gitleaks-ignore-path "$ign" \
+            --log-opts="--text --diff-merges=first-parent $BASE..HEAD" "$ws"
