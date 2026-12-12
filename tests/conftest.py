@@ -18,6 +18,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
+import pytest
+
 _COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "triad_ams"
 
 if str(_COMPONENT) not in sys.path:
@@ -33,3 +35,20 @@ if str(_COMPONENT) not in sys.path:
 #: any file-level ignore. Ignoring the directory stops it descending at all.
 if importlib.util.find_spec("homeassistant") is None:
     collect_ignore = ["ha"]
+
+
+@pytest.fixture(autouse=True)
+def _sockets_for_enable_socket_tests(request: pytest.FixtureRequest) -> None:
+    """Let a test marked ``enable_socket`` open its loopback sockets, whatever the hook order.
+
+    pytest-homeassistant-custom-component blocks sockets in its own ``pytest_runtest_setup``.
+    The marker alone only works if pytest-socket's hook runs after that one, and nothing fixes
+    the order: with 0.13.375 (pytest-socket 0.8.1) it didn't, and every marked test was blocked.
+    Fixtures are set up by pytest's own setup hook, which runs after both plugins' hooks, so
+    requesting ``socket_enabled`` from here always comes last. Where the pytest-socket plugin
+    (registered as ``socket``) isn't loaded, as on the Windows development box, nothing blocks
+    sockets and this does nothing.
+    """
+    marked = request.node.get_closest_marker("enable_socket") is not None
+    if marked and request.config.pluginmanager.has_plugin("socket"):
+        request.getfixturevalue("socket_enabled")

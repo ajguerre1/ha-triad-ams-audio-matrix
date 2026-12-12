@@ -1,0 +1,33 @@
+# The checks on main every Monday, to catch a Home Assistant release that breaks the integration
+# (agentic-sdlc AGENTIC_SDLC.md §4). A failure opens an issue, or comments on the open one.
+name: Weekly
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  report:
+    needs: checks
+    # Not failure(): a check that hits its timeout can end as cancelled, and that must report too.
+    if: ${{ !cancelled() && needs.checks.result != 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Weekly checks failed on main"
+          n=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ -n "$n" ]; then
+            gh issue comment "$n" -R "$GITHUB_REPOSITORY" --body "Failed again: $RUN_URL"
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "The weekly checks on main failed: $RUN_URL"
+          fi

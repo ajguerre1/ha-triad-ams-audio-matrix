@@ -1,9 +1,8 @@
 [tool.ruff]
 line-length = 100
-# Pinned to py313, NOT inferred. Home Assistant 2026.8 runs on Python 3.13, but the dev box
-# here has 3.14. If ruff inferred the target from the local interpreter it would start
-# rewriting to 3.14-only syntax, `ruff format --check` would pass in CI, and Home Assistant
-# would then fail to load the integration at runtime.
+# Pinned to py313 on purpose, as a conservative lint floor: ruff suggests and writes no syntax
+# newer than Python 3.13. Home Assistant itself needs more: 2026.3 and later require Python 3.14.2,
+# so CI runs 3.14, as Home Assistant does. Raising this target is a separate choice from that.
 target-version = "py313"
 
 [tool.ruff.lint]
@@ -17,9 +16,11 @@ ignore = ["B008"]  # Home Assistant config-flow style relies on calls in argumen
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# -rs prints each skip's reason, so a run says when the site-data test's named-terms layer is off.
+addopts = "-rs"
 # pytest-socket arrives with pytest-homeassistant-custom-component and blocks sockets for the
 # whole session in CI. Modules that drive the real client against the simulator opt back in
-# with this marker. It is registered here so those modules do not warn on the development box,
+# with this marker, which a fixture in tests/conftest.py enforces. It is registered here so those modules do not warn on the development box,
 # where pytest-socket is not installed at all.
 markers = [
   "enable_socket: this module opens real loopback sockets against tests/simulator.py",

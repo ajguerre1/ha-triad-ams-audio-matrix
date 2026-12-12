@@ -194,9 +194,6 @@ class TestTheRepairFixesItself:
         self, hass: HomeAssistant, simulator: AmsSimulator
     ) -> None:
         from homeassistant.components.repairs import repairs_flow_manager
-        from homeassistant.components.repairs.issue_handler import (
-            async_process_repairs_platforms,
-        )
         from homeassistant.setup import async_setup_component
 
         # The repairs component is not loaded by default in the test harness, and without it the
@@ -210,7 +207,8 @@ class TestTheRepairFixesItself:
         registry = ir.async_get(hass)
         assert registry.async_get_issue(DOMAIN, issue_id) is not None, "the issue was never raised"
 
-        await async_process_repairs_platforms(hass)
+        # No platform loading here: Home Assistant now finds this integration's repairs.py itself
+        # when the flow starts, and the helper that once had to load it ahead of time is gone.
         # The public accessor, rather than reaching into hass.data for a key that is an internal
         # detail -- the first version of this test guessed at that key and got it wrong.
         manager = repairs_flow_manager(hass)

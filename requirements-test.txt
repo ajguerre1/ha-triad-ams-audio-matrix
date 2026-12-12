@@ -13,5 +13,10 @@ ruff>=0.7
 # The device client and the simulator both use only asyncio from the standard library, so there
 # is no transport dependency to declare here and manifest.json stays at requirements: [].
 
-pytest-homeassistant-custom-component>=0.13
+# A FLOOR, not an exact pin, and the number matters. 0.13.363 pins homeassistant 2026.9.0, at or
+# above hacs.json's minimum (2026.8.0), and needs Python 3.14, which CI runs because Home Assistant
+# 2026.3 and later need 3.14.2. With a bare `>=0.13`, pip on Python 3.13 quietly resolved a release
+# pinning homeassistant 2026.2.3, older than this integration supports, and tests/ha/ ran against
+# it. A floor rather than `==` so the weekly run still meets new Home Assistant releases.
+pytest-homeassistant-custom-component>=0.13.363
 pytest-cov

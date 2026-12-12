@@ -1,1 +1,42 @@
-* @ajguerre1
+# v3.0 critical lane (agentic-sdlc AGENTIC_SDLC.md §3).
+# GitHub reads this file from the PR's base branch, so a PR can't remove its own owner.
+# A PR that touches a path listed here merges only after ajguerre1 approves it.
+
+# Every repo
+/.github/            @ajguerre1
+/.claude/            @ajguerre1
+/.githooks/          @ajguerre1
+/AGENTS.md           @ajguerre1
+/CLAUDE.md           @ajguerre1
+/.gitleaks.toml      @ajguerre1
+/.gitleaksignore     @ajguerre1
+/.gitattributes      @ajguerre1
+/.gitignore          @ajguerre1
+# Dependency manifests, and the files that set the Home Assistant and HACS versions
+pyproject.toml       @ajguerre1
+requirements*.txt    @ajguerre1
+/hacs.json           @ajguerre1
+/custom_components/triad_ams/manifest.json  @ajguerre1
+# What gate runs: test config
+conftest.py          @ajguerre1
+
+# This project: the code that sends commands to the audio matrices (source, volume, mute, tone,
+# EQ, triggers, audio sense, raw commands), and the code that sets the volume caps, the port, the
+# model every command is built for, and the zone and input index behind every write
+/custom_components/triad_ams/ams/            @ajguerre1
+/custom_components/triad_ams/coordinator.py  @ajguerre1
+/custom_components/triad_ams/media_player.py @ajguerre1
+/custom_components/triad_ams/number.py       @ajguerre1
+/custom_components/triad_ams/select.py       @ajguerre1
+/custom_components/triad_ams/switch.py       @ajguerre1
+/custom_components/triad_ams/repairs.py      @ajguerre1
+/custom_components/triad_ams/services.py     @ajguerre1
+/custom_components/triad_ams/services.yaml   @ajguerre1
+/custom_components/triad_ams/config_flow.py  @ajguerre1
+/custom_components/triad_ams/const.py        @ajguerre1
+/custom_components/triad_ams/__init__.py     @ajguerre1
+/custom_components/triad_ams/entity.py       @ajguerre1
+# The guards that keep site data out of this public repo: diagnostics redact the host and MAC from
+# what users post in public issues, and the site-data test scans every committed file
+/custom_components/triad_ams/diagnostics.py  @ajguerre1
+/tests/test_no_site_data.py                  @ajguerre1
