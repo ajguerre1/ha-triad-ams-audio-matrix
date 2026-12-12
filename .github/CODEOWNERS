@@ -11,6 +11,7 @@
 /.gitleaks.toml      @ajguerre1
 /.gitleaksignore     @ajguerre1
 /.gitattributes      @ajguerre1
+/.gitignore          @ajguerre1
 # Dependency manifests, and the files that set the Home Assistant and HACS versions
 pyproject.toml       @ajguerre1
 requirements*.txt    @ajguerre1
@@ -20,8 +21,8 @@ requirements*.txt    @ajguerre1
 conftest.py          @ajguerre1
 
 # This project: the code that sends commands to the audio matrices (source, volume, mute, tone,
-# EQ, triggers, audio sense, raw commands), and the code that sets the volume caps, the port and
-# the model every command is built for
+# EQ, triggers, audio sense, raw commands), and the code that sets the volume caps, the port, the
+# model every command is built for, and the zone and input index behind every write
 /custom_components/triad_ams/ams/            @ajguerre1
 /custom_components/triad_ams/coordinator.py  @ajguerre1
 /custom_components/triad_ams/media_player.py @ajguerre1
@@ -34,3 +35,8 @@ conftest.py          @ajguerre1
 /custom_components/triad_ams/config_flow.py  @ajguerre1
 /custom_components/triad_ams/const.py        @ajguerre1
 /custom_components/triad_ams/__init__.py     @ajguerre1
+/custom_components/triad_ams/entity.py       @ajguerre1
+# The guards that keep site data out of this public repo: diagnostics redact the host and MAC from
+# what users post in public issues, and the site-data test scans every committed file
+/custom_components/triad_ams/diagnostics.py  @ajguerre1
+/tests/test_no_site_data.py                  @ajguerre1

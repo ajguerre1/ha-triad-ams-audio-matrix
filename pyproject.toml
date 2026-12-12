@@ -1,9 +1,8 @@
 [tool.ruff]
 line-length = 100
-# Pinned to py313, NOT inferred. Home Assistant 2026.8 runs on Python 3.13, but the dev box
-# here has 3.14. If ruff inferred the target from the local interpreter it would start
-# rewriting to 3.14-only syntax, `ruff format --check` would pass in CI, and Home Assistant
-# would then fail to load the integration at runtime.
+# Pinned to py313 on purpose, as a conservative lint floor: ruff suggests and writes no syntax
+# newer than Python 3.13. Home Assistant itself needs more: 2026.3 and later require Python 3.14.2,
+# so CI runs 3.14, as Home Assistant does. Raising this target is a separate choice from that.
 target-version = "py313"
 
 [tool.ruff.lint]
