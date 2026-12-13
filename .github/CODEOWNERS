@@ -4,15 +4,18 @@
 
 # Every repo
 /.github/            @ajguerre1
-/.claude/            @ajguerre1
 /.githooks/          @ajguerre1
-/AGENTS.md           @ajguerre1
-/CLAUDE.md           @ajguerre1
-/.mcp.json           @ajguerre1
 /.gitleaks.toml      @ajguerre1
 /.gitleaksignore     @ajguerre1
 /.gitattributes      @ajguerre1
 /.gitignore          @ajguerre1
+# Agent instructions and config, wherever they sit: Claude Code and Codex read nested copies
+.claude/             @ajguerre1
+.mcp.json            @ajguerre1
+AGENTS.md            @ajguerre1
+AGENTS.override.md   @ajguerre1
+CLAUDE.md            @ajguerre1
+CLAUDE.local.md      @ajguerre1
 # Dependency manifests, and the files that set the Home Assistant and HACS versions
 pyproject.toml       @ajguerre1
 requirements*.txt    @ajguerre1
@@ -41,3 +44,6 @@ conftest.py          @ajguerre1
 # what users post in public issues, and the site-data test scans every committed file
 /custom_components/triad_ams/diagnostics.py  @ajguerre1
 /tests/test_no_site_data.py                  @ajguerre1
+# The site-data test runs first, alone, and every file its process loads is critical: the test,
+# tests/conftest.py (conftest.py above), pyproject.toml, and the package marker below
+/tests/__init__.py                           @ajguerre1
