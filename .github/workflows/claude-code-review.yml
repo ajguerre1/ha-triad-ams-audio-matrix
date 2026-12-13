@@ -1,4 +1,6 @@
-# v3.0 AI review (AGENTIC_SDLC.md §4). Goes in .github/workflows/claude-code-review.yml.
+# v3.0 AI review (AGENTIC_SDLC.md §4). Goes in .github/workflows/claude-code-review.yml, with
+# templates/claude-review.md in .claude/commands/claude-review.md. The action takes .claude/ from
+# main, so a PR can't change its own review, and a new copy of the command works from the next PR.
 # Its own file on purpose: claude-code-action refuses to run when the file it runs from differs
 # from main's copy. Kept apart, a PR that changes ci.yml still gets its review; only a change to
 # this file goes unreviewed (and it's critical-lane).
@@ -15,7 +17,8 @@ jobs:
   claude-review:
     # Reviews every push to a PR, so the head that merges has been reviewed; a newer push cancels
     # the older run (concurrency above). The guide's one-fix-round rule bounds the rounds.
-    # The check passes only when a review finished, or in the two cases that can't have one:
+    # The check passes only when the review finished and posted its summary of this head, or in
+    # the two cases that can't have one:
     # - a dependency bot's push to its own PR from a branch here: its runs get no secrets, and
     #   manifests are critical-lane. Anyone else's push to that PR is reviewed.
     # - a PR that changes this file, which the action won't run from.
@@ -38,6 +41,7 @@ jobs:
           AUTHOR: ${{ github.event.pull_request.user.login }}
           ACTOR: ${{ github.actor }}
         run: |
+          echo "start=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
           if [ "$HEAD_REPO" != "$REPO" ]; then
             echo "::error::A PR from a fork can't be reviewed here. Push its branch to $REPO and open the PR from there."
             exit 1
@@ -70,18 +74,30 @@ jobs:
           # to a bot's PR, the action also checks the PR's author against this list, so without the
           # dependency bots here the App's push to their PR fails the check instead of being reviewed.
           allowed_bots: 'ajguerre1-agents[bot],dependabot[bot],renovate[bot]'
-          plugin_marketplaces: 'https://github.com/anthropics/claude-code.git'
-          plugins: 'code-review@claude-code-plugins'
-          prompt: '/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}'
-          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
+          prompt: '/claude-review ${{ github.repository }}/pull/${{ github.event.pull_request.number }} ${{ github.event.pull_request.head.sha }}'
+          # The review command starts its reviewers with the Agent tool. They read the PR with the
+          # command's read-only gh tools; only the session posts (gh pr comment, in the command).
+          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment,Agent,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr list:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh search:*)"'
       # The action ends green without a review when it skips a run (a fork, a file that differs
-      # from main's). Only a review that finished counts.
-      - name: Require a finished review
+      # from main's), and a review can finish without posting anything. Only a summary that Claude
+      # posted during this run, naming this head, counts.
+      - name: Require a posted review of this head
         if: steps.scope.outputs.review == 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           CONCLUSION: ${{ steps.review.outputs.conclusion }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          START: ${{ steps.scope.outputs.start }}
         run: |
           if [ "$CONCLUSION" != success ]; then
             echo "::error::No review finished (conclusion: ${CONCLUSION:-none}). The step above says why."
+            exit 1
+          fi
+          firsts=$(gh api "repos/$REPO/issues/$PR/comments?since=$START&per_page=100" --paginate \
+            --jq '.[] | select(.user.login == "claude[bot]") | .body | split("\n")[0]')
+          if ! printf '%s\n' "$firsts" | tr -d '\r' | grep -qxF "## Code review of $SHA"; then
+            echo "::error::The review finished without posting its summary of $SHA. Re-run this job."
             exit 1
           fi
