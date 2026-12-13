@@ -15,11 +15,11 @@ This project follows agentic SDLC v3.0 (`ajguerre1/agentic-sdlc`, `AGENTIC_SDLC.
 pip install -U ruff pytest pytest-asyncio
 ruff check .
 ruff format --check .
-pytest -c pyproject.toml -p no:cacheprovider tests/test_no_site_data.py -v
+python -P -m pytest -c pyproject.toml --import-mode=importlib -p no:cacheprovider tests/test_no_site_data.py -v
 pytest tests/ --ignore=tests/ha
 ```
 
-The site-data guard runs first, alone, in a process of its own (guide §3): every file that process loads is critical, and `-c pyproject.toml` keeps a config file elsewhere, such as `tests/pytest.ini`, from replacing the project's.
+The site-data guard runs first, alone, in a process of its own (guide §3): every file that process loads is critical. `-P` and `--import-mode=importlib` keep the checkout's root and the test folders off the front of `sys.path`, and `tests/conftest.py` appends the folders it adds instead of putting them first, so a new file in one of them, such as a `pdb.py`, can't load itself into a guard's process in place of the real module. `-c pyproject.toml` keeps a config file elsewhere, such as `tests/pytest.ini`, from replacing the project's.
 
 `tests/ha/` imports Home Assistant, which can't be imported on Windows, so it runs in CI only (`pip install -r requirements-test.txt`, then `pytest tests/`). CI also checks that `strings.json` and `translations/en.json` are identical, and runs hassfest and HACS validation.
 

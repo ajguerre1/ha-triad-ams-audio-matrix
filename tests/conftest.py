@@ -22,8 +22,10 @@ import pytest
 
 _COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "triad_ams"
 
+# Appended, not put first: the standard library and installed packages must win over any file in
+# that folder, or a new one there could load itself into the site-data guard's process.
 if str(_COMPONENT) not in sys.path:
-    sys.path.insert(0, str(_COMPONENT))
+    sys.path.append(str(_COMPONENT))
 
 #: Skip the Home Assistant suite wherever Home Assistant cannot be imported, rather than letting
 #: it fail collection. Detected rather than keyed to the platform: what matters is whether the
