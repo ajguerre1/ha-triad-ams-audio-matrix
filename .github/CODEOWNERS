@@ -41,9 +41,17 @@ conftest.py          @ajguerre1
 /custom_components/triad_ams/__init__.py     @ajguerre1
 /custom_components/triad_ams/entity.py       @ajguerre1
 # The guards that keep site data out of this public repo: diagnostics redact the host and MAC from
-# what users post in public issues, and the site-data test scans every committed file
+# what users post in public issues, the diagnostics test keeps that redaction honest, and the
+# site-data test scans every committed file
 /custom_components/triad_ams/diagnostics.py  @ajguerre1
+/tests/ha/test_diagnostics.py                @ajguerre1
 /tests/test_no_site_data.py                  @ajguerre1
-# The site-data test runs first, alone, and every file its process loads is critical: the test,
-# tests/conftest.py (conftest.py above), pyproject.toml, and the package marker below
+# The guards run first, each alone, and every file their processes load is critical: the tests,
+# the conftest.py files and pyproject.toml (above), and the package markers below. The diagnostics
+# test sets the whole integration up against the simulator, so its process also loads the two
+# platforms below and the simulator; the rest of the integration is critical above.
 /tests/__init__.py                           @ajguerre1
+/tests/ha/__init__.py                        @ajguerre1
+/custom_components/triad_ams/sensor.py       @ajguerre1
+/custom_components/triad_ams/binary_sensor.py @ajguerre1
+/tests/simulator.py                          @ajguerre1

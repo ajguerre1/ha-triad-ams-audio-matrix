@@ -20,12 +20,16 @@ from pathlib import Path
 
 import pytest
 
-_COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "triad_ams"
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+_COMPONENT = _REPO_ROOT / "custom_components" / "triad_ams"
 
 # Appended, not put first: the standard library and installed packages must win over any file in
-# that folder, or a new one there could load itself into the site-data guard's process.
-if str(_COMPONENT) not in sys.path:
-    sys.path.append(str(_COMPONENT))
+# these folders, or a new one there could load itself into a guard's process. The guards run with
+# -P and --import-mode=importlib, which put nothing on sys.path, so the repository root is added
+# here for the diagnostics guard's ``custom_components`` and ``tests`` imports.
+for _folder in (_COMPONENT, _REPO_ROOT):
+    if str(_folder) not in sys.path:
+        sys.path.append(str(_folder))
 
 #: Skip the Home Assistant suite wherever Home Assistant cannot be imported, rather than letting
 #: it fail collection. Detected rather than keyed to the platform: what matters is whether the
