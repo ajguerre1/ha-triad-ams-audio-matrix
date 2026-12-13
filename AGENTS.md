@@ -19,7 +19,7 @@ python -P -m pytest -c pyproject.toml --import-mode=importlib -p no:cacheprovide
 pytest tests/ --ignore=tests/ha
 ```
 
-The site-data guard runs first, alone, in a process of its own (guide §3): every file that process loads is critical. `-P` and `--import-mode=importlib` keep the checkout's root and the test folders off the front of `sys.path`, and `tests/conftest.py` appends the folders it adds instead of putting them first, so a new file in one of them, such as a `pdb.py`, can't load itself into a guard's process in place of the real module. `-c pyproject.toml` keeps a config file elsewhere, such as `tests/pytest.ini`, from replacing the project's.
+The guards run first, each alone, in a process of its own (guide §3): every file that process loads is critical. `-P` and `--import-mode=importlib` keep the checkout's root and the test folders off the front of `sys.path`, and `tests/conftest.py` appends the folders it adds (the component folder, and the root for `custom_components` and `tests`) instead of putting them first, so a new file in one of them, such as a `pdb.py`, can't load itself into a guard's process in place of the real module. `-c pyproject.toml` keeps a config file elsewhere, such as `tests/pytest.ini`, from replacing the project's. CI also runs `tests/ha/test_diagnostics.py`, the diagnostics redaction guard, that way, after the site-data guard and before the full suite; it needs Home Assistant, so it doesn't run on Windows.
 
 `tests/ha/` imports Home Assistant, which can't be imported on Windows, so it runs in CI only (`pip install -r requirements-test.txt`, then `pytest tests/`). CI also checks that `strings.json` and `translations/en.json` are identical, and runs hassfest and HACS validation.
 
@@ -32,7 +32,7 @@ The site-data guard runs first, alone, in a process of its own (guide §3): ever
 This project's critical paths:
 - `ams/`, `coordinator.py`, `media_player.py`, `number.py`, `select.py`, `switch.py`, `repairs.py`, `services.py` and `services.yaml`: they send the commands that change a matrix (source, volume, mute, tone, EQ, triggers, audio sense, raw commands). New code that writes to a matrix goes there too.
 - `config_flow.py`, `const.py`, `__init__.py` and `entity.py`: they write each zone's max volume, set the volume cap and the port, hand the client the model its commands are built for, and set the zone and input index behind every write.
-- `diagnostics.py`, `tests/test_no_site_data.py` and `.gitignore`: the guards that keep site data out of this repo. Diagnostics redact the host and MAC from what users post publicly. `tests/__init__.py` and `tests/conftest.py` are critical too, because the site-data test's process loads them.
+- `diagnostics.py`, `tests/ha/test_diagnostics.py`, `tests/test_no_site_data.py` and `.gitignore`: the guards that keep site data out of this repo. Diagnostics redact the host and MAC from what users post publicly, and `tests/ha/test_diagnostics.py` keeps that redaction honest. What the guards' processes load is critical too: `tests/__init__.py` and `tests/conftest.py` (both guards), and, because the diagnostics test sets the whole integration up against the simulator, `tests/ha/__init__.py`, `tests/ha/conftest.py`, `tests/simulator.py`, `sensor.py` and `binary_sensor.py`, with the rest of the integration above.
 - `manifest.json` and `hacs.json`: they set the integration's dependencies, its version, and the Home Assistant version it needs.
 
 ## Workflow (guide §4)
