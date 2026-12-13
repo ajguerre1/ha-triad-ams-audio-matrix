@@ -1,7 +1,7 @@
-# v3.0 AI review (agentic-sdlc AGENTIC_SDLC.md §4). Goes in .github/workflows/claude-code-review.yml.
+# v3.0 AI review (AGENTIC_SDLC.md §4). Goes in .github/workflows/claude-code-review.yml.
 # Its own file on purpose: claude-code-action refuses to run when the file it runs from differs
-# from main's copy, and then passes without reviewing. Kept apart, a PR that changes ci.yml still
-# gets its review; only a change to this file goes unreviewed (and it's critical-lane).
+# from main's copy. Kept apart, a PR that changes ci.yml still gets its review; only a change to
+# this file goes unreviewed (and it's critical-lane).
 name: Claude Code Review
 on:
   pull_request:
@@ -15,9 +15,11 @@ jobs:
   claude-review:
     # Reviews every push to a PR, so the head that merges has been reviewed; a newer push cancels
     # the older run (concurrency above). The guide's one-fix-round rule bounds the rounds.
-    # A dependency bot's own push passes without a review: its runs get no secrets, and manifests are
-    # critical-lane. Skipping on github.actor, not the PR's author, means anyone else's push to a
-    # bot's branch is reviewed.
+    # The check passes only when a review finished, or in the two cases that can't have one:
+    # - a dependency bot's push to its own PR from a branch here: its runs get no secrets, and
+    #   manifests are critical-lane. Anyone else's push to that PR is reviewed.
+    # - a PR that changes this file, which the action won't run from.
+    # A PR from a fork fails: its runs get no secrets, and the action would skip it.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -26,12 +28,42 @@ jobs:
       issues: read
       id-token: write
     steps:
+      - name: Decide whether this push is reviewed
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          if [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "::error::A PR from a fork can't be reviewed here. Push its branch to $REPO and open the PR from there."
+            exit 1
+          fi
+          case "$ACTOR" in
+            'dependabot[bot]'|'renovate[bot]')
+              if [ "$AUTHOR" = "$ACTOR" ]; then
+                echo "::notice::A dependency bot's push to its own PR passes without a review."
+                echo "review=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi ;;
+          esac
+          files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename')
+          if printf '%s\n' "$files" | grep -qxF '.github/workflows/claude-code-review.yml'; then
+            echo "::notice::This PR changes the review workflow, which the action won't run from. It passes without a review."
+            echo "review=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "review=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
-        if: ${{ !contains(fromJSON('["dependabot[bot]", "renovate[bot]"]'), github.actor) }}
+        if: steps.scope.outputs.review == 'true'
         with:
           fetch-depth: 1
       - uses: anthropics/claude-code-action@v1
-        if: ${{ !contains(fromJSON('["dependabot[bot]", "renovate[bot]"]'), github.actor) }}
+        id: review
+        if: steps.scope.outputs.review == 'true'
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # The agents' App opens the PRs; without this the action skips a bot's PR. When a bot pushes
@@ -42,3 +74,14 @@ jobs:
           plugins: 'code-review@claude-code-plugins'
           prompt: '/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}'
           claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
+      # The action ends green without a review when it skips a run (a fork, a file that differs
+      # from main's). Only a review that finished counts.
+      - name: Require a finished review
+        if: steps.scope.outputs.review == 'true'
+        env:
+          CONCLUSION: ${{ steps.review.outputs.conclusion }}
+        run: |
+          if [ "$CONCLUSION" != success ]; then
+            echo "::error::No review finished (conclusion: ${CONCLUSION:-none}). The step above says why."
+            exit 1
+          fi
