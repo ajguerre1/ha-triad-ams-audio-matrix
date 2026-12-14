@@ -78,6 +78,19 @@ jobs:
           # The review command starts its reviewers with the Agent tool. They read the PR with the
           # command's read-only gh tools; only the session posts (gh pr comment, in the command).
           claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment,Agent,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr list:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh search:*)"'
+      # Names each tool call the session's permissions refused. The input is model-written, so
+      # workflow commands are off while it prints, and each one is cut to one short line.
+      - name: List refused tool calls
+        if: ${{ !cancelled() && steps.review.outputs.execution_file != '' }}
+        env:
+          EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
+        run: |
+          stop=$(uuidgen)
+          echo "::stop-commands::$stop"
+          jq -r '.[] | select(.type == "result") | .permission_denials[]?
+            | "\(.tool_name): \((.tool_input.command // .tool_input.file_path // .tool_input.url // .tool_input.path // (.tool_input | tostring)) | gsub("[\r\n]+"; " ") | .[0:200])"' \
+            "$EXECUTION_FILE" || true
+          echo "::$stop::"
       # The action ends green without a review when it skips a run (a fork, a file that differs
       # from main's), and a review can finish without posting anything. Only a summary that Claude
       # posted during this run, naming this head, counts.
