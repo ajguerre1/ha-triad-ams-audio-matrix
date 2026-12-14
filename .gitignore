@@ -42,4 +42,10 @@ desktop.ini
 
 # Local development tooling. Not part of the integration.
 .claude/
+# ...except the review command, which claude-code-review.yml runs from main.
+!/.claude/
+/.claude/*
+!/.claude/commands/
+/.claude/commands/*
+!/.claude/commands/claude-review.md
 .ai-devkit.json
