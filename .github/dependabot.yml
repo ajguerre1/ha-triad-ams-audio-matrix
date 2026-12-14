@@ -4,6 +4,8 @@ version: 2
 updates:
   - package-ecosystem: "pip"
     directory: "/"
+    # pip only (drop it for npm and uv): the floors CI installs past anyway. Raise one only when it shuts out the newest.
+    versioning-strategy: increase-if-necessary
     schedule:
       interval: "weekly"
     groups:
