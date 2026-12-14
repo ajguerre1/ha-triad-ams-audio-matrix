@@ -9,6 +9,11 @@ updates:
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
+    # pytest-homeassistant-custom-component pins pytest and pytest-asyncio exactly,
+    # so a higher floor in requirements-test.txt can't install. They move with that package.
+    ignore:
+      - dependency-name: "pytest"
+      - dependency-name: "pytest-asyncio"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
